@@ -13,7 +13,7 @@ class User:
             self.user_id = uuid4()
         else:
             self.user_id = user_id
-            
+
         self.open_orders: list[Order] = []
         self.completed_orders: list[Order] = []
         self.trades: list[Trade] = []
