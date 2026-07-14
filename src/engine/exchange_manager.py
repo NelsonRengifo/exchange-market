@@ -17,7 +17,7 @@ class ExchangeManager:
         self.engines: dict[str, MatchingEngine] = {
             "AAPL": MatchingEngine(OrderBook("AAPL")),  # Apple
             "MSFT": MatchingEngine(OrderBook("MSFT")),  # Microsoft
-            "GOOG": MatchingEngine(OrderBook("GOOG")),  # Alphabet
+            "GOOG": MatchingEngine(OrderBook("GOOG")),  # Google
             "AMZN": MatchingEngine(OrderBook("AMZN")),  # Amazon
             "META": MatchingEngine(OrderBook("META")),  # Meta
             "NVDA": MatchingEngine(OrderBook("NVDA")),  # NVIDIA
