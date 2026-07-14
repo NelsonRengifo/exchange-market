@@ -156,10 +156,7 @@ class Application:
                         
                         case CommandOption.EXIT.value:
                             break
-            self.server.close_server()
-            self.db.close()
-            break
-
+        
 
 if __name__ == "__main__":
 
