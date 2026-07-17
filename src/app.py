@@ -36,8 +36,6 @@
 #
 # 8. Replace print() debugging with the logging module.
 #
-# 9. Consider introducing a Session object once multiple clients are
-#    supported instead of storing Application.user.
 # ============================================================================
 
 from src.config.environment_loader import load_environment
@@ -55,7 +53,9 @@ from src.engine.exchange_manager import ExchangeManager
 from src.persistence.connection import get_db
 from src.networking.server import Server
 from src.networking.serializer import serialize_orders, serialize_trades
+from src.networking.session import Session
 from uuid import UUID
+import threading
 
 
 class Application:
@@ -69,94 +69,100 @@ class Application:
         self.login_menu = LoginMenu()
         self.commands = Commands(self.exchange)
         self.users_by_username: dict[str, User] = {}
-        self.user: User | None = None
         self.load_market: ExchangeLoader = ExchangeLoader()
         self.server = Server()
 
-    def run(self):
-
+    def run(self) -> None:
         users = self.load_market.load_market(self.db, self.exchange)
 
         for user in users:
             self.users_by_username[user.name] = user
 
         self.server.start_server()
-
-        while True:
-            self.server.accept_client()
-
-            while True:
-                request_data = self.server.receive_request()
-                command = request_data["command"]
-
-                if self.user is not None:
-                    match command:
-                        case CommandOption.BUY_STOCK.value:
-                            try:
-                                self.commands.buy_stock(self.user, request_data)
-                                self.server.send_response({"status": "success"})
-                            except Exception:
-                                self.server.send_response({"status": "error"})
-
-                        case CommandOption.SELL_STOCK.value:
-                            try:
-                                self.commands.sell_stock(self.user, request_data)
-                                self.server.send_response({"status": "success"})
-                            except Exception:
-                                self.server.send_response({"status": "error"})
-
-                        case CommandOption.VIEW_OPEN_ORDERS.value:
-                            orders = serialize_orders(self.commands.view_open_orders(self.user))
-                            self.server.send_response({"status": "success", "data": orders})
-
-                        case CommandOption.VIEW_COMPLETED_ORDERS.value:
-                            orders = serialize_orders(self.commands.view_completed_orders(self.user))
-                            self.server.send_response({"status": "success", "data": orders})
-
-                        case CommandOption.VIEW_TRADE_HISTORY.value:
-                            trades = serialize_trades(self.commands.view_trades(self.user))
-                            self.server.send_response({"status": "success", "data": trades})
-
-                        case CommandOption.VIEW_ORDER_BOOK.value: # Refactor: avoid sending FILLED orders
-                            order_book = self.commands.view_order_book(request_data["symbol"])
-                            order_objects = order_book.orders_by_id.values() # all active orders for that order book
-                            orders = serialize_orders(order_objects)
-                            self.server.send_response({"status": "success", "data": orders})
-
-                        case CommandOption.CANCEL_ORDER.value:
-                            order_id = request_data["order_id"]
-                            try:
-                                self.commands.cancel_order(UUID(order_id))
-                                self.server.send_response({"status": "success"})
-                            except Exception as e:
-                                print(e)
-                                self.server.send_response({"status": "error"})
-
-                        case CommandOption.LOGOUT.value:
-                            self.user = None
-                else:
-                    match command:
-                        case CommandOption.LOGIN.value:
-                            self.user = self.users_by_username.get(request_data["username"])
-                            if self.user:
-                                self.server.send_response({"status": "success"})
-                            else:
-                                self.server.send_response({"status": "error"})
-
-                        case CommandOption.REGISTER.value:
-                            try:
-                                user = self.commands.create_user(request_data["username"])
-                                self.persistence_manager.persist_new_user(user)
-                                self.server.send_response({"status": "success"})
-                            except Exception as e:
-                                print(e)
-                                self.server.send_response({"status": "error"})
-                            self.user = user
-                            self.users_by_username[user.name] = user
-                        
-                        case CommandOption.EXIT.value:
-                            break
         
+        while True:
+            communication_socket, client_address = self.server.accept_client()
+            t = threading.Thread(target=self.handle_client, args=[Session(communication_socket, client_address)])
+            t.start()
+    
+    def handle_client(self, session: Session) -> None:
+        while True:
+            t = threading.current_thread()
+            t.name = session.client_address[0] + f":{str(session.client_address[1])}"
+            request_data = session.receive_request()
+            command = request_data["command"]
+
+            if session.user is not None:
+                match command:
+                    case CommandOption.BUY_STOCK.value:
+                        try:
+                            self.commands.buy_stock(session.user, request_data)
+                            session.send_response({"status": "success"})
+                        except Exception:
+                            session.send_response({"status": "error"})
+
+                    case CommandOption.SELL_STOCK.value:
+                        try:
+                            self.commands.sell_stock(session.user, request_data)
+                            session.send_response({"status": "success"})
+                        except Exception:
+                            session.send_response({"status": "error"})
+
+                    case CommandOption.VIEW_OPEN_ORDERS.value:
+                        orders = serialize_orders(self.commands.view_open_orders(session.user))
+                        session.send_response({"status": "success", "data": orders})
+
+                    case CommandOption.VIEW_COMPLETED_ORDERS.value:
+                        orders = serialize_orders(self.commands.view_completed_orders(session.user))
+                        session.send_response({"status": "success", "data": orders})
+
+                    case CommandOption.VIEW_TRADE_HISTORY.value:
+                        trades = serialize_trades(self.commands.view_trades(session.user))
+                        session.send_response({"status": "success", "data": trades})
+
+                    case CommandOption.VIEW_ORDER_BOOK.value: # Refactor: avoid sending FILLED orders
+                        order_book = self.commands.view_order_book(request_data["symbol"])
+                        order_objects = order_book.orders_by_id.values() # all active orders for that order book
+                        orders = serialize_orders(order_objects)
+                        session.send_response({"status": "success", "data": orders})
+
+                    case CommandOption.CANCEL_ORDER.value:
+                        order_id = request_data["order_id"]
+                        try:
+                            self.commands.cancel_order(UUID(order_id))
+                            session.send_response({"status": "success"})
+                        except Exception as e:
+                            print(e)
+                            session.send_response({"status": "error"})
+
+                    case CommandOption.LOGOUT.value:
+                        session.user = None
+            else:
+                match command:
+                    case CommandOption.LOGIN.value:
+                        session.user = self.users_by_username.get(request_data["username"])
+                        if session.user:
+                            session.send_response({"status": "success"})
+                            t.name+= f"-{session.user.name}"
+                        else:
+                            session.send_response({"status": "error"})
+
+                    case CommandOption.REGISTER.value:
+                        try:
+                            user = self.commands.create_user(request_data["username"])
+                            self.persistence_manager.persist_new_user(user)
+                            session.send_response({"status": "success"})
+                        except Exception as e:
+                            print(e)
+                            session.send_response({"status": "error"})
+                        session.user = user
+                        t.name+= f"-{session.user.name}"
+                        self.users_by_username[user.name] = user
+                    
+                    case CommandOption.EXIT.value:
+                        session.close_client()
+                        break
+                    
 
 if __name__ == "__main__":
 
