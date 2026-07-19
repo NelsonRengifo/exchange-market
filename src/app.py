@@ -82,7 +82,7 @@ class Application:
         
         while True:
             communication_socket, client_address = self.server.accept_client()
-            t = threading.Thread(target=self.handle_client, args=[Session(communication_socket, client_address)])
+            t = threading.Thread(target=self.handle_client, args=(Session(communication_socket, client_address),))
             t.start()
     
     def handle_client(self, session: Session) -> None:
@@ -90,6 +90,7 @@ class Application:
             t = threading.current_thread()
             t.name = session.client_address[0] + f":{str(session.client_address[1])}"
             request_data = session.receive_request()
+            # print(request_data)
             command = request_data["command"]
 
             if session.user is not None:
@@ -98,14 +99,16 @@ class Application:
                         try:
                             self.commands.buy_stock(session.user, request_data)
                             session.send_response({"status": "success"})
-                        except Exception:
+                        except Exception as e:
+                            print(e)
                             session.send_response({"status": "error"})
 
                     case CommandOption.SELL_STOCK.value:
                         try:
                             self.commands.sell_stock(session.user, request_data)
                             session.send_response({"status": "success"})
-                        except Exception:
+                        except Exception as e:
+                            print(e)
                             session.send_response({"status": "error"})
 
                     case CommandOption.VIEW_OPEN_ORDERS.value:
@@ -121,9 +124,8 @@ class Application:
                         session.send_response({"status": "success", "data": trades})
 
                     case CommandOption.VIEW_ORDER_BOOK.value: # Refactor: avoid sending FILLED orders
-                        order_book = self.commands.view_order_book(request_data["symbol"])
-                        order_objects = order_book.orders_by_id.values() # all active orders for that order book
-                        orders = serialize_orders(order_objects)
+                        orders = self.commands.view_order_book(request_data["symbol"])
+                        orders = serialize_orders(orders)
                         session.send_response({"status": "success", "data": orders})
 
                     case CommandOption.CANCEL_ORDER.value:
@@ -137,6 +139,7 @@ class Application:
 
                     case CommandOption.LOGOUT.value:
                         session.user = None
+                        session.send_response({"status": "success"})
             else:
                 match command:
                     case CommandOption.LOGIN.value:
@@ -160,6 +163,7 @@ class Application:
                         self.users_by_username[user.name] = user
                     
                     case CommandOption.EXIT.value:
+                        session.send_response({"status": "success"})
                         session.close_client()
                         break
                     
