@@ -17,10 +17,11 @@ def test_buy_stock_flow():
 
     user = User("Adam")
 
-    # Input: Price = 75, Symbol = AMD, Quantity = 100
     command = Commands(exchange)
 
-    result = command.buy_stock(user)
+    payload = {"symbol": "AMD", "price": 75, "quantity": 100}
+
+    result = command.buy_stock(user, payload)
 
     assert result is None
 
@@ -45,10 +46,11 @@ def test_sell_stock_flow():
 
     user = User("Adam")
 
-    # Input: Price = 75, Symbol = META, Quantity = 100
     command = Commands(exchange)
 
-    result = command.sell_stock(user)
+    payload = {"symbol": "META", "price": 75, "quantity": 100}
+
+    result = command.sell_stock(user, payload)
 
     assert result is None
 
@@ -77,11 +79,11 @@ def test_limit_trade_occurs():
 
     command = Commands(exchange)
 
-    # Input: Price = 75, Symbol = AMD, Quantity = 100
-    assert command.buy_stock(buyer) is None
+    payload = {"symbol": "AMD", "price": 75, "quantity": 100}
 
-    # Input: Price = 75, Symbol = AMD, Quantity = 100
-    result = command.sell_stock(seller)
+    assert command.buy_stock(buyer, payload) is None
+
+    result = command.sell_stock(seller, payload)
 
     assert result is not None
     assert len(buyer.trades) == 1
@@ -106,11 +108,13 @@ def test_market_trade_occurs():
 
     command = Commands(exchange)
 
-    # Input: Price = 75, Symbol = AMD, Quantity = 100
-    assert command.buy_stock(buyer) is None
+    payload = {"symbol": "AMD", "price": 75, "quantity": 100}
+    
+    assert command.buy_stock(buyer, payload) is None
 
-    # Input: Price = "", Symbol = AMD, Quantity = 100
-    result = command.sell_stock(seller)
+    payload = {"symbol": "AMD", "price": None, "quantity": 100}
+
+    result = command.sell_stock(seller, payload)
 
     assert result is not None
     assert len(buyer.trades) == 1
@@ -134,8 +138,9 @@ def test_buy_stock_of_market_order():
 
     command = Commands(exchange)
 
-    # Input: Price = "", Symbol = AMD, Quantity = 100
-    assert command.buy_stock(user) is None
+    payload = {"symbol": "AMD", "price": None, "quantity": 100}
+
+    assert command.buy_stock(user, payload) is None
 
     order_book = exchange.engines.get("AMD").order_book
 
@@ -161,8 +166,9 @@ def test_sell_stock_of_market_order():
 
     command = Commands(exchange)
 
-    # Input: Price = "", Symbol = AMD, Quantity = 100
-    assert command.sell_stock(user) is None
+    payload = {"symbol": "AMD", "price": None, "quantity": 100}
+
+    assert command.sell_stock(user, payload) is None
 
     order_book = exchange.engines.get("AMD").order_book
 
@@ -188,8 +194,9 @@ def test_view_open_orders():
 
     command = Commands(exchange)
 
-    # Input: Price = 75, Symbol = AMD, Quantity = 100
-    command.buy_stock(buyer)
+    payload = {"symbol": "AMD", "price": 75, "quantity": 100}
+
+    command.buy_stock(buyer, payload)
 
     command.view_open_orders(buyer)
 
@@ -209,11 +216,11 @@ def test_view_completed_orders():
 
     command = Commands(exchange)
 
-    # Input: Price = 75, Symbol = AMD, Quantity = 100
-    command.buy_stock(buyer)
+    payload = {"symbol": "AMD", "price": 75, "quantity": 100}
+    
+    command.buy_stock(buyer, payload)
 
-    # Input: Price = 75, Symbol = AMD, Quantity = 100
-    command.sell_stock(seller)
+    command.sell_stock(seller, payload)
 
     command.view_completed_orders(buyer)
     command.view_completed_orders(seller)
@@ -235,11 +242,11 @@ def test_view_trade_orders():
 
     command = Commands(exchange)
 
-    # Input: Price = 75, Symbol = AMD, Quantity = 100
-    assert command.buy_stock(buyer) is None
+    payload = {"symbol": "AMD", "price": 75, "quantity": 100}
 
-    # Input: Price = 75, Symbol = AMD, Quantity = 100
-    command.sell_stock(seller)
+    assert command.buy_stock(buyer, payload) is None
+
+    command.sell_stock(seller, payload)
 
     command.view_trades(buyer)
     command.view_trades(seller)
@@ -258,8 +265,7 @@ def test_view_order_book():
 
     command = Commands(exchange)
 
-    # Input: GOOG
-    command.view_order_book()
+    command.view_order_book("GOOG")
 
     db.close()
 
@@ -274,15 +280,15 @@ def test_cancel_order():
 
     command = Commands(exchange)
 
-    # Input: Price = 75, Symbol = AMD, Quantity = 100
-    command.buy_stock(buyer)
+    payload = {"symbol": "AMD", "price": 75, "quantity": 100}
+    
+    command.buy_stock(buyer, payload)
 
     order_book = exchange.engines.get("AMD").order_book
 
     order = list(order_book.orders_by_id.values())[0]
 
-    #Input: 1
-    command.cancel_order(buyer)
+    command.cancel_order(order.id)
 
     assert len(order_book.orders_by_id) == 0
     assert len(exchange.orders_to_symbol) == 0

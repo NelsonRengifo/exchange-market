@@ -1,5 +1,9 @@
 # A session represents one connected client.
 
+# Binary Protocol:
+    #1 expected bytes 
+    #2 message bytes
+
 from socket import socket
 from src.models.user import User
 import json
@@ -15,13 +19,23 @@ class Session:
     # The request comes from client.py and obtained in the socket
     def receive_request(self) -> dict:
         if self.communication_socket is not None:
-            data_string = self.communication_socket.recv(self.BUFFER_LIMIT).decode("utf-8")
-            return json.loads(data_string)
+            header = self.communication_socket.recv(4) # expected response size
+            expected_bytes: int = int.from_bytes(header, "big", signed=False) # 4 bytes used here for unsigned int
+            received_bytes: int = 0
+            buffer: bytearray = bytearray() # store chunks of the message here
+            while received_bytes < expected_bytes:
+                chunk = self.communication_socket.recv(self.BUFFER_LIMIT)
+                received_bytes += len(chunk) # remember: bytes is a byte object represented as b"..." -> [104, 108, 101, ...] ASCII
+                buffer.extend(chunk)
 
-    # The response comes from app.py (Business Logic)
+            return json.loads(buffer)
+
+    # The response comes from app.py (Business Logic) and sent to client
     def send_response(self, response: dict) -> bytes:
         if self.communication_socket is not None:
             response = json.dumps(response)
+            header = len(response)
+            self.communication_socket.sendall(header.to_bytes(4, "big", signed=False)) # let client know size of payload
             self.communication_socket.sendall(response.encode("utf-8"))
 
     def close_client(self) -> None:

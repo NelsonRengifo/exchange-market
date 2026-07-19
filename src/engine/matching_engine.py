@@ -2,6 +2,7 @@ from src.engine.order_book import OrderBook
 from src.models.trade import Trade
 from src.models.enums import OrderStatus, OrderSide
 from src.models.order import Order
+from threading import Lock
 
 
 class MatchingEngine:
@@ -9,6 +10,7 @@ class MatchingEngine:
     def __init__(self, order_book: OrderBook) -> None:
         self.order_book = order_book
         self.trade_list: list[Trade] = []
+        self.lock = Lock()
 
     def match_limit_order(self) -> list[Trade] | None:
 

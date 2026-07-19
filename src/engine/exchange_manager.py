@@ -5,9 +5,11 @@ from src.models.user import User
 from src.models.enums import OrderType, OrderSide, OrderStatus
 from src.models.trade import Trade
 from src.persistence.persistence_manager import PersistenceManager
+from src.models.order_snapshot import OrderSnapshot
 from uuid import UUID
 from decimal import Decimal
 
+# Refactor: remove use of .get() for obtaining engines. symbols MUST exists if not crash the program
 
 class ExchangeManager:
 
@@ -101,20 +103,25 @@ class ExchangeManager:
         matching_engine = self.engines[order.symbol]
 
         user.open_orders.append(order)
+        
+        matching_engine.lock.acquire()
 
-        if order.order_type == OrderType.LIMIT_ORDER:
-            matching_engine.order_book.add_order(order)
-            trades = matching_engine.match_limit_order()
+        try:
+            if order.order_type == OrderType.LIMIT_ORDER:
+                matching_engine.order_book.add_order(order)
+                trades = matching_engine.match_limit_order()
 
-        else:
-            trades = matching_engine.match_market_order(order)
+            else:
+                trades = matching_engine.match_market_order(order)
 
-        if trades:
-            self._process_matching_results(order, trades)
-            return trades
-        else:
-            if order.order_type == OrderType.MARKET_ORDER:
-                self._synchronize_order(user, order)
+            if trades:
+                self._process_matching_results(order, trades)
+                return trades
+            else:
+                if order.order_type == OrderType.MARKET_ORDER:
+                    self._synchronize_order(user, order)
+        finally:
+            matching_engine.lock.release()
 
         return None
     
@@ -133,7 +140,13 @@ class ExchangeManager:
         if symbol:
             
             engine = self.engines.get(symbol)
-            engine.order_book.remove_order(order_id)
+
+            engine.lock.acquire()
+
+            try:
+                engine.order_book.remove_order(order_id)
+            finally:
+                engine.lock.release()
             
             user = self.orders_to_user[order_id]
             order = self.orders_by_id[order_id]
@@ -154,8 +167,17 @@ class ExchangeManager:
 
 
     def submit_order_book_request(self, symbol: str) -> OrderBook:
+        
+        engine = self.engines.get(symbol)
 
-        return self.engines.get(symbol).order_book
+        engine.lock.acquire()
+
+        try:
+            order_book = engine.order_book
+            orders = order_book.orders_by_id.values() # all active orders for that order book
+            return [OrderSnapshot(order) for order in orders]
+        finally:
+            engine.lock.release()
 
 
     def get_open_orders(self, user: User) -> list[Order]:

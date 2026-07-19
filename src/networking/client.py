@@ -15,6 +15,10 @@ from src.exceptions.configuration import ServerError
 # REFACTOR: 
 # 1. handle None prices to avoid showing -> "BUY 55 GOOG @ $None"
 
+# Binary Protocol:
+    #1 expected bytes 
+    #2 message bytes
+
 class Client:
 
     def __init__(self):
@@ -36,12 +40,23 @@ class Client:
     # send request to server
     def send_request(self, request: dict) -> None:
         data = json.dumps(request)
-        self.client_socket.sendall(data.encode("utf-8"))
+        header = len(data)
+        self.client_socket.sendall(header.to_bytes(4, "big", signed=False)) # let server know size of payload
+        self.client_socket.sendall(data.encode("utf-8")) # send ACTUAL payload
+
 
     # the response of the engine via server
     def get_server_response(self) -> dict:
-        server_response_string = self.client_socket.recv(self.BUFFER_LIMIT).decode("utf-8")
-        return json.loads(server_response_string)
+        header = self.client_socket.recv(4) # expected response size
+        expected_bytes: int = int.from_bytes(header, "big", signed=False) # 4 bytes used here for unsigned int
+        received_bytes: int = 0
+        buffer: bytearray = bytearray() # store chunks of the message here
+        while received_bytes < expected_bytes:
+            chunk = self.client_socket.recv(self.BUFFER_LIMIT)
+            received_bytes += len(chunk) # remember: bytes is a byte object represented as b"..." -> [104, 108, 101, ...] ASCII
+            buffer.extend(chunk)
+        
+        return json.loads(buffer)
 
     def build_order_request(self, order_side: Literal["buy", "sell"]) -> dict:
         print("\n===== Available Symbols =====")
@@ -90,8 +105,12 @@ class Client:
                     case LoginMenuOption.EXIT:
                         request = {"command": "exit"}
                         self.send_request(request)
-                        self.client_socket.close()
-                        break
+                        response = self.get_server_response()
+                        if response["status"] == "success":
+                            print("\nClosing app...")
+                            break
+                        else:
+                            print("\nError: failed to close application")
 
             else:  # Exchange Menu
                 main_menu = Menu()
@@ -121,8 +140,8 @@ class Client:
                         request = {"command": "view open orders"}
                         self.send_request(request)
                         response = self.get_server_response()
-                        orders: list[dict] = response["data"]
-                        if orders is not None:
+                        if response["status"] == "success" and response["data"] is not None:
+                            orders: list[dict] = response["data"]
                             for index, order in enumerate(orders, 1):
                                 print(f"\n{index}. {order["side"]} {order["original_quantity"]} {order["symbol"]} @ ${order["price"]}")
                         else:
@@ -132,8 +151,8 @@ class Client:
                         request = {"command": "view completed orders"}
                         self.send_request(request)
                         response = self.get_server_response()
-                        orders: list[dict] = response["data"]
-                        if orders is not None:
+                        if response["status"] == "success" and response["data"] is not None:
+                            orders: list[dict] = response["data"]
                             for index, order in enumerate(orders, 1):
                                 print(f"\n{index}. {order["side"]} {order["original_quantity"]} {order["symbol"]} @ ${order["price"]}")
                         else:
@@ -143,8 +162,8 @@ class Client:
                         request = {"command": "view trade history"}
                         self.send_request(request)
                         response = self.get_server_response()
-                        trades: list[dict] = response["data"]
-                        if trades is not None:
+                        if response["status"] == "success" and response["data"] is not None:
+                            trades: list[dict] = response["data"]
                             for index, trade in enumerate(trades, 1):
                                 print(f"\n{index}. {trade["symbol"]} {trade["quantity"]} @ ${trade["price"]}")
                         else:
@@ -157,30 +176,32 @@ class Client:
                         symbol = input("\nSymbol: ").upper()
                         self.send_request({"command": "view order book", "symbol": symbol})
                         response = self.get_server_response()
-                        orders = response["data"]
-                        if len(orders) > 0:
-                            print(f"\n====== {symbol} ======")
-                            print("\nBUY ORDERS\n")
+                        if response["status"] == "success" and response["data"] is not None:
+                            orders = response["data"]
+                            if len(orders) > 0:
+                                print(f"\n====== {symbol} ======")
+                                print("\nBUY ORDERS\n")
 
-                            for index, order in enumerate(orders, 1):
-                                if order["side"] == "BUY" and order["status"] != "FILLED":
-                                    print(f"{index}. {order["remaining_quantity"]} SH @ ${order["price"]}")
+                                for index, order in enumerate(orders, 1):
+                                    if order["side"] == "BUY" and order["status"] != "FILLED":
+                                        print(f"{index}. {order["remaining_quantity"]} SH @ ${order["price"]}")
 
-                            print("\nSELL ORDERS\n")
+                                print("\nSELL ORDERS\n")
 
-                            for index, order in enumerate(orders, 1):
-                                if order["side"] == "SELL" and order["status"] != "FILLED":
-                                    print(f"{index}. {order["remaining_quantity"]} SH @ ${order["price"]}")
+                                for index, order in enumerate(orders, 1):
+                                    if order["side"] == "SELL" and order["status"] != "FILLED":
+                                        print(f"{index}. {order["remaining_quantity"]} SH @ ${order["price"]}")
                         else:
                             print(f"No orders are available for {symbol}")
 
                     case MenuOption.CANCEL_ORDER:
                         self.send_request({"command": "view open orders"})
                         response = self.get_server_response()
-                        orders = response["data"]
-                        order_mapping = {}
-                        if not orders:
-                            print("\nNo orders available")
+                        if response["status"] == "success" and response["data"] is not None:
+                            orders = response["data"]
+                            order_mapping = {}
+                            if not orders:
+                                print("\nNo orders available")
                         else:
                             for index, order in enumerate(orders, 1):
                                 print(f"\n{index}. {order["side"]} {order["original_quantity"]} {order["symbol"]} @ ${order["price"]}")    
@@ -205,7 +226,13 @@ class Client:
                     case MenuOption.LOGOUT:
                         request = {"command": "logout"}
                         self.send_request(request)
-                        self.is_logged_in = False
+                        response = self.get_server_response()
+                        if response["status"] == "success":
+                                print("\nGoodbye!")
+                                self.is_logged_in = False
+                        else:
+                            print("\nError: failed to logout")
+
 
 
 if __name__ == "__main__":

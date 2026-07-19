@@ -1,6 +1,7 @@
 from decimal import Decimal
 from src.models.user import User
 from src.models.order import Order
+from src.models.order_snapshot import OrderSnapshot
 from src.engine.exchange_manager import ExchangeManager
 from src.models.trade import Trade
 from src.models.enums import OrderSide, OrderType, OrderStatus
@@ -48,7 +49,7 @@ class Commands:
 
         return self.exchange.get_trades(user)
 
-    def view_order_book(self, symbol: str) -> OrderBook:
+    def view_order_book(self, symbol: str) -> list[OrderSnapshot]:
         return self.exchange.submit_order_book_request(symbol)
 
     def cancel_order(self, order_id: UUID) -> None:
