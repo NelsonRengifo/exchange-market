@@ -17,9 +17,11 @@ class Session:
         self.BUFFER_LIMIT: int = 1024
 
     # The request comes from client.py and obtained in the socket
-    def receive_request(self) -> dict:
+    def receive_request(self) -> dict | None:
         if self.communication_socket is not None:
             header = self.communication_socket.recv(4) # expected response size
+            if not header:
+                return
             expected_bytes: int = int.from_bytes(header, "big", signed=False) # 4 bytes used here for unsigned int
             received_bytes: int = 0
             buffer: bytearray = bytearray() # store chunks of the message here
@@ -28,6 +30,13 @@ class Session:
                 received_bytes += len(chunk) # remember: bytes is a byte object represented as b"..." -> [104, 108, 101, ...] ASCII
                 buffer.extend(chunk)
 
+            if not buffer:
+                print("---BUFFER IS EMPTY---")
+                print(f"Header: {header}")
+                print(f"Expected bytes: {expected_bytes}")
+                print(f"Received bytes: {received_bytes}")
+                print(f"Buffer: {buffer!r}")
+                
             return json.loads(buffer)
 
     # The response comes from app.py (Business Logic) and sent to client

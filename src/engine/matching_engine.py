@@ -9,11 +9,11 @@ class MatchingEngine:
 
     def __init__(self, order_book: OrderBook) -> None:
         self.order_book = order_book
-        self.trade_list: list[Trade] = []
         self.lock = Lock()
 
     def match_limit_order(self) -> list[Trade] | None:
 
+        trade_list: list[Trade] = []
         best_bid_order = self.order_book.find_best_bid()
         best_ask_order = self.order_book.find_best_ask()
 
@@ -40,15 +40,17 @@ class MatchingEngine:
                 best_ask_order.status = OrderStatus.FILLED
                 self.order_book.remove_order(best_ask_order.id)
 
-            self.trade_list.append(trade)
+            trade_list.append(trade)
 
             best_bid_order = self.order_book.find_best_bid()
             best_ask_order = self.order_book.find_best_ask()
 
-        return self.trade_list if self.trade_list else None
+        return trade_list if trade_list else None
 
     def match_market_order(self, order: Order) -> list[Trade] | None:
 
+        trade_list: list[Trade] = []
+        
         if order.side == OrderSide.BUY:
             get_resting_order = self.order_book.find_best_ask
         else:
@@ -84,7 +86,7 @@ class MatchingEngine:
                 resting_order.status = OrderStatus.FILLED
                 self.order_book.remove_order(resting_order.id)
 
-            self.trade_list.append(trade)
+            trade_list.append(trade)
 
         if order.remaining_quantity == order.original_quantity:
             order.status = OrderStatus.CANCELLED
@@ -95,4 +97,4 @@ class MatchingEngine:
         else:
             order.status = OrderStatus.FILLED
 
-        return self.trade_list if self.trade_list else None
+        return trade_list if trade_list else None

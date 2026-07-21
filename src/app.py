@@ -56,6 +56,7 @@ from src.networking.serializer import serialize_orders, serialize_trades
 from src.networking.session import Session
 from uuid import UUID
 import threading
+import traceback
 
 
 class Application:
@@ -89,8 +90,9 @@ class Application:
         while True:
             t = threading.current_thread()
             t.name = session.client_address[0] + f":{str(session.client_address[1])}"
-            request_data = session.receive_request()
-            # print(request_data)
+            request_data = session.receive_request() # if client disconnected, TCP sends b'' to let you know
+            if not request_data:
+                break # means we got b'' so end this thread (client disconnected)
             command = request_data["command"]
 
             if session.user is not None:
@@ -99,16 +101,16 @@ class Application:
                         try:
                             self.commands.buy_stock(session.user, request_data)
                             session.send_response({"status": "success"})
-                        except Exception as e:
-                            print(e)
+                        except Exception:
+                            traceback.print_exc()
                             session.send_response({"status": "error"})
 
                     case CommandOption.SELL_STOCK.value:
                         try:
                             self.commands.sell_stock(session.user, request_data)
                             session.send_response({"status": "success"})
-                        except Exception as e:
-                            print(e)
+                        except Exception:
+                            traceback.print_exc()
                             session.send_response({"status": "error"})
 
                     case CommandOption.VIEW_OPEN_ORDERS.value:
@@ -133,9 +135,9 @@ class Application:
                         try:
                             self.commands.cancel_order(UUID(order_id))
                             session.send_response({"status": "success"})
-                        except Exception as e:
-                            print(e)
+                        except Exception:
                             session.send_response({"status": "error"})
+                            raise
 
                     case CommandOption.LOGOUT.value:
                         session.user = None
@@ -164,6 +166,7 @@ class Application:
                     
                     case CommandOption.EXIT.value:
                         session.send_response({"status": "success"})
+                        print(f"{threading.current_thread().name}: EXIT received")
                         session.close_client()
                         break
                     

@@ -18,10 +18,10 @@ class OrderBook:
         self.orders_by_id: dict[UUID, Order] = {}
 
         # MAX HEAP (use negative values)
-        self.buy_prices: int = []
+        self.buy_prices: list[int] = []
 
         # MIN HEAP
-        self.sell_prices: int = []
+        self.sell_prices: list[int] = []
 
     def add_order(self, order: Order) -> None:
 
@@ -65,9 +65,9 @@ class OrderBook:
             price = self.buy_prices[0] * -1
 
             if price in self.buy_levels:
-                return self.buy_levels[price][0]
+                return self.buy_levels[price][0] # get order at that price that came first
 
-            heappop(self.buy_prices)
+            heappop(self.buy_prices) # the dict has no orders at that price (it was deleted so remove it from the heap as well)
 
         return None
 
@@ -78,8 +78,8 @@ class OrderBook:
             price = self.sell_prices[0]
 
             if price in self.sell_levels:
-                return self.sell_levels[price][0]
+                return self.sell_levels[price][0] # get order at that price that came first
 
-            heappop(self.sell_prices)
+            heappop(self.sell_prices) # the dict has no orders at that price (it was deleted so remove it from the heap as well)
 
         return None
