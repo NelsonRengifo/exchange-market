@@ -42,7 +42,7 @@ class ExchangeManager:
             buyer_order = self.orders_by_id[trade.buyer_order_id]
             buyer = self.orders_to_user[trade.buyer_order_id]
 
-            seller_order = self.orders_by_id[trade.seller_order_id]
+            seller_order = self.orders_by_id[trade.seller_order_id] 
             seller = self.orders_to_user[trade.seller_order_id]
 
             buyer.trades.append(trade)
@@ -68,7 +68,7 @@ class ExchangeManager:
             self.orders_to_symbol.pop(order.id)
             self.orders_to_user.pop(order.id)
             self.orders_by_id.pop(order.id)
-            self.engines.get(order.symbol).order_book.orders_by_id.pop(order.id, None)
+            self.engines.get(order.symbol).order_book.remove_order(order.id)
 
             user.open_orders.remove(order)
             user.completed_orders.append(order)
@@ -78,7 +78,7 @@ class ExchangeManager:
             self.orders_to_symbol.pop(order.id)
             self.orders_to_user.pop(order.id)
             self.orders_by_id.pop(order.id)
-            self.engines.get(order.symbol).order_book.orders_by_id.pop(order.id, None)
+            self.engines.get(order.symbol).order_book.remove_order(order.id)
 
             if order.status == OrderStatus.FILLED or order.status == OrderStatus.PARTIALLY_FILLED:
                 
@@ -148,15 +148,19 @@ class ExchangeManager:
             finally:
                 engine.lock.release()
             
-            user = self.orders_to_user[order_id]
-            order = self.orders_by_id[order_id]
-            user.open_orders.remove(order)
+            # Order could of changed from OPEN to FILLED while user sends the request
+            # If the order no longer exists, it means it was already deleted by the _synchronize_order method
+            # use get() to handle that case
+            # remember, user sees a snapshot of their open orders not a live view
 
-            self.orders_to_symbol.pop(order_id)
-            self.orders_by_id.pop(order_id)
-            self.orders_to_user.pop(order_id)
+            user = self.orders_to_user.get(order_id)
+            order = self.orders_by_id.get(order_id)
 
-            self.persistence.persist_cancel_order(order_id)
+            if user and order:
+                user.open_orders.remove(order)
+                self.orders_to_symbol.pop(order_id)
+                self.orders_to_user.pop(order_id)
+                self.persistence.persist_cancel_order(order_id)
 
     def submit_order_deletion(self, order_id: UUID) -> None:
 
