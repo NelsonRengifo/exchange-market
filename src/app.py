@@ -35,7 +35,8 @@
 #    an entire message.
 #
 # 8. Replace print() debugging with the logging module.
-#
+# 
+# 9. Handle closing the server gracefully
 # ============================================================================
 
 from src.config.environment_loader import load_environment
@@ -54,6 +55,7 @@ from src.persistence.connection import get_db
 from src.networking.server import Server
 from src.networking.serializer import serialize_orders, serialize_trades
 from src.networking.session import Session
+from src.metrics.metrics import Metrics
 from uuid import UUID
 import threading
 import traceback
@@ -64,8 +66,9 @@ class Application:
     def __init__(self):
 
         self.db = get_db()
-        self.persistence_manager = PersistenceManager(self.db)
-        self.exchange = ExchangeManager(self.persistence_manager)
+        self.metrics = Metrics()
+        self.persistence_manager = PersistenceManager(self.db, self.metrics)
+        self.exchange = ExchangeManager(self.persistence_manager, self.metrics)
         self.exchange_menu = Menu()
         self.login_menu = LoginMenu()
         self.commands = Commands(self.exchange)
@@ -85,6 +88,7 @@ class Application:
             communication_socket, client_address = self.server.accept_client()
             t = threading.Thread(target=self.handle_client, args=(Session(communication_socket, client_address),))
             t.start()
+            self.metrics.connected_clients += 1
     
     def handle_client(self, session: Session) -> None:
         while True:
@@ -104,7 +108,6 @@ class Application:
                         except Exception:
                             traceback.print_exc()
                             session.send_response({"status": "error"})
-
                     case CommandOption.SELL_STOCK.value:
                         try:
                             self.commands.sell_stock(session.user, request_data)
@@ -112,24 +115,19 @@ class Application:
                         except Exception:
                             traceback.print_exc()
                             session.send_response({"status": "error"})
-
                     case CommandOption.VIEW_OPEN_ORDERS.value:
                         orders = serialize_orders(self.commands.view_open_orders(session.user))
                         session.send_response({"status": "success", "data": orders})
-
                     case CommandOption.VIEW_COMPLETED_ORDERS.value:
                         orders = serialize_orders(self.commands.view_completed_orders(session.user))
                         session.send_response({"status": "success", "data": orders})
-
                     case CommandOption.VIEW_TRADE_HISTORY.value:
                         trades = serialize_trades(self.commands.view_trades(session.user))
                         session.send_response({"status": "success", "data": trades})
-
                     case CommandOption.VIEW_ORDER_BOOK.value: # Refactor: avoid sending FILLED orders
                         orders = self.commands.view_order_book(request_data["symbol"])
                         orders = serialize_orders(orders)
                         session.send_response({"status": "success", "data": orders})
-
                     case CommandOption.CANCEL_ORDER.value:
                         order_id = request_data["order_id"]
                         try:
@@ -138,10 +136,10 @@ class Application:
                         except Exception:
                             session.send_response({"status": "error"})
                             raise
-
                     case CommandOption.LOGOUT.value:
                         session.user = None
                         session.send_response({"status": "success"})
+                        self.metrics.connected_clients -= 1
             else:
                 match command:
                     case CommandOption.LOGIN.value:
@@ -151,7 +149,6 @@ class Application:
                             t.name+= f"-{session.user.name}"
                         else:
                             session.send_response({"status": "error"})
-
                     case CommandOption.REGISTER.value:
                         try:
                             user = self.commands.create_user(request_data["username"])
@@ -163,7 +160,8 @@ class Application:
                         session.user = user
                         t.name+= f"-{session.user.name}"
                         self.users_by_username[user.name] = user
-                    
+                    case CommandOption.GET_METRICS.value:
+                        session.send_response({"status": "success", "data": self.metrics.get_report_data()})
                     case CommandOption.EXIT.value:
                         session.send_response({"status": "success"})
                         print(f"{threading.current_thread().name}: EXIT received")
