@@ -34,6 +34,14 @@ class Client:
         self.client_socket: socket.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.is_logged_in: bool = False
 
+    def _display_metrics(self, metrics: dict) -> None:
+        print("\n------ Exchange Statistics ------ \n")
+
+        for key, value in metrics.items():
+            print(f"{key}: {value}")
+
+        print("\n---------------------------------")
+
     def connect_client(self) -> None:
         self.client_socket.connect((self.HOST, int(self.PORT)))
 
@@ -91,7 +99,6 @@ class Client:
                             self.is_logged_in = True
                         else:
                             print("\nuser not found")
-
                     case LoginMenuOption.REGISTER:
                         username = input("Enter name: ").strip().lower()
                         self.send_request({"command": "register", "username": username})
@@ -101,7 +108,13 @@ class Client:
                             self.is_logged_in = True
                         else:
                             print("\nFailed to create account")
-
+                    case LoginMenuOption.GET_METRICS:
+                        self.send_request({"command": "get metrics"})
+                        response = self.get_server_response()
+                        if response["status"] == "success":
+                            self._display_metrics(response["data"])
+                        else:
+                            print("\nUnable to obtain exchange metrics")
                     case LoginMenuOption.EXIT:
                         request = {"command": "exit"}
                         self.send_request(request)
@@ -126,7 +139,6 @@ class Client:
                             print("\n<-Order placed->")
                         else:
                             print("\nerror: could not place order")
-
                     case MenuOption.SELL_STOCK:
                         request = self.build_order_request("sell")
                         self.send_request(request)
@@ -135,7 +147,6 @@ class Client:
                             print("\n<-Order placed->")
                         else:
                             print("\nerror: could not place order")
-
                     case MenuOption.VIEW_OPEN_ORDERS:
                         request = {"command": "view open orders"}
                         self.send_request(request)
@@ -146,7 +157,6 @@ class Client:
                                 print(f"\n{index}. {order["side"]} {order["original_quantity"]} {order["symbol"]} @ ${order["price"]}")
                         else:
                             print("\nNo orders found")
-
                     case MenuOption.VIEW_COMPLETED_ORDERS:
                         request = {"command": "view completed orders"}
                         self.send_request(request)
@@ -157,7 +167,6 @@ class Client:
                                 print(f"\n{index}. {order["side"]} {order["original_quantity"]} {order["symbol"]} @ ${order["price"]}")
                         else:
                             print("\nNo orders found")
-
                     case MenuOption.VIEW_TRADE_HISTORY:
                         request = {"command": "view trade history"}
                         self.send_request(request)
@@ -168,7 +177,6 @@ class Client:
                                 print(f"\n{index}. {trade["symbol"]} {trade["quantity"]} @ ${trade["price"]}")
                         else:
                             print("\nNo trades found")
-
                     case MenuOption.VIEW_ORDER_BOOK:
                         print("\n===== Available Symbols =====")
                         for symbol in VALID_SYMBOLS:
@@ -193,7 +201,6 @@ class Client:
                                         print(f"{index}. {order["remaining_quantity"]} SH @ ${order["price"]}")
                         else:
                             print(f"No orders are available for {symbol}")
-
                     case MenuOption.CANCEL_ORDER:
                         self.send_request({"command": "view open orders"})
                         response = self.get_server_response()
@@ -222,7 +229,6 @@ class Client:
                                 print("\nOrder deleted")
                             else:
                                 print("\nError: could not delete order")
-
                     case MenuOption.LOGOUT:
                         request = {"command": "logout"}
                         self.send_request(request)

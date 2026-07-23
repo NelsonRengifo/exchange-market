@@ -5,7 +5,7 @@ class Menu:
 
     def display_menu(self):
 
-        print("\n====== Exchange =======")
+        print("\n====== Exchange =======\n")
         print("1. Buy Stock")
         print("2. Sell Stock")
         print("3. View Open Orders")

@@ -4,10 +4,11 @@ class LoginMenu:
 
     def display_menu(self):
 
-        print("\n====== Login =======")
+        print("\n====== Login =======\n")
         print("1. Login")
         print("2. Register")
-        print("3. Exit\n")
+        print("3. Server Metrics")
+        print("4. Exit\n")
 
 
     def get_selection(self) -> LoginMenuOption:

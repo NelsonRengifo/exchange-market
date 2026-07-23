@@ -6,6 +6,7 @@ from src.models.enums import OrderType, OrderSide, OrderStatus
 from src.models.trade import Trade
 from src.persistence.persistence_manager import PersistenceManager
 from src.models.order_snapshot import OrderSnapshot
+from src.metrics.metrics import Metrics
 from uuid import UUID
 from decimal import Decimal
 
@@ -13,9 +14,10 @@ from decimal import Decimal
 
 class ExchangeManager:
 
-    def __init__(self, persistence_manager: PersistenceManager):
+    def __init__(self, persistence_manager: PersistenceManager, metrics: Metrics):
 
         self.persistence = persistence_manager
+        self.metrics = metrics
         self.engines: dict[str, MatchingEngine] = {
             "AAPL": MatchingEngine(OrderBook("AAPL")),  # Apple
             "MSFT": MatchingEngine(OrderBook("MSFT")),  # Microsoft
@@ -50,6 +52,8 @@ class ExchangeManager:
 
             affected_orders.add(buyer_order)
             affected_orders.add(seller_order)
+
+            self.metrics.trades_executed += 1
         
         for order in affected_orders:
 
@@ -69,6 +73,7 @@ class ExchangeManager:
             self.orders_to_user.pop(order.id)
             self.orders_by_id.pop(order.id)
             self.engines.get(order.symbol).order_book.remove_order(order.id)
+            self.metrics.active_orders -= 1
 
             user.open_orders.remove(order)
             user.completed_orders.append(order)
@@ -79,6 +84,7 @@ class ExchangeManager:
             self.orders_to_user.pop(order.id)
             self.orders_by_id.pop(order.id)
             self.engines.get(order.symbol).order_book.remove_order(order.id)
+            self.metrics.active_orders -= 1
 
             if order.status == OrderStatus.FILLED or order.status == OrderStatus.PARTIALLY_FILLED:
                 
@@ -99,6 +105,8 @@ class ExchangeManager:
         self.orders_to_symbol[order.id] = order.symbol
         self.orders_to_user[order.id] = user
         self.orders_by_id[order.id] = order
+        self.metrics.active_orders += 1
+        self.metrics.total_orders += 1
         
         matching_engine = self.engines[order.symbol]
 
@@ -161,6 +169,7 @@ class ExchangeManager:
                 self.orders_to_symbol.pop(order_id)
                 self.orders_to_user.pop(order_id)
                 self.persistence.persist_cancel_order(order_id)
+                self.metrics.active_orders -= 1
 
     def submit_order_deletion(self, order_id: UUID) -> None:
 

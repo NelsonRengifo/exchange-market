@@ -1,6 +1,6 @@
 from enum import Enum
 
-
+# Client menu
 class MenuOption(Enum):
     BUY_STOCK = 1
     SELL_STOCK = 2
@@ -15,13 +15,15 @@ class MenuOption(Enum):
 class LoginMenuOption(Enum):
     LOGIN = 1
     REGISTER = 2
-    EXIT = 3
+    GET_METRICS = 3
+    EXIT = 4
 
-
+# Internal menu
 class CommandOption(Enum):
     LOGIN = "login"
     REGISTER = "register"
     EXIT = "exit"
+    GET_METRICS = "get metrics"
     BUY_STOCK = "buy"
     SELL_STOCK = "sell"
     VIEW_OPEN_ORDERS = "view open orders"

@@ -1,10 +1,10 @@
-from src.persistence.repositories.order_repository import save_order, get_orders, update_order, delete_order, get_order_by_id
-from src.persistence.repositories.user_repository import save_user, get_users, get_user_by_name
-from src.persistence.repositories.trade_repository import save_trade, get_trades
+from src.persistence.repositories.order_repository import save_order, update_order, delete_order, get_order_by_id
+from src.persistence.repositories.user_repository import save_user
+from src.persistence.repositories.trade_repository import save_trade
 from src.models.order import Order
-from src.models.enums import OrderType
 from src.models.user import User
 from src.models.trade import Trade
+from src.metrics.metrics import Metrics
 from psycopg import Connection
 from uuid import UUID
 
@@ -17,15 +17,16 @@ from uuid import UUID
 
 class PersistenceManager:
 
-    def __init__(self, db_connection: Connection):
-        
+    def __init__(self, db_connection: Connection, metrics: Metrics):
         self.db: Connection = db_connection
+        self.metrics = metrics
 
     def insert_new_order(self, order: Order) -> None:
 
         try:
             save_order(self.db, order)
             self.db.commit()
+            self.metrics.database_writes += 1
         except Exception:
             self.db.rollback()
             raise
@@ -35,6 +36,7 @@ class PersistenceManager:
         try:
             update_order(self.db, order.id, order.status, order.remaining_quantity)
             self.db.commit()
+            self.metrics.database_writes += 1
         except Exception:
             self.db.rollback()
             raise
@@ -45,6 +47,7 @@ class PersistenceManager:
         try:
             delete_order(self.db, order_id)
             self.db.commit()
+            self.metrics.database_writes += 1
         except Exception:
             self.db.rollback()
             raise
@@ -55,6 +58,7 @@ class PersistenceManager:
         try:
             save_user(self.db, user)
             self.db.commit()
+            self.metrics.database_writes += 1
         except Exception:
             self.db.rollback()
             raise
@@ -78,6 +82,8 @@ class PersistenceManager:
             save_trade(self.db, trade)
 
             self.db.commit()
+
+            self.metrics.database_writes += 1
 
         except Exception:
             self.db.rollback()
