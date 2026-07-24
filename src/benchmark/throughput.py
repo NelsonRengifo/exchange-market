@@ -26,8 +26,6 @@ class Throughput:
             thread.join()
 
     def thread_algorithm(self):
-        # Connect & Login Bot
-        # BOT_NAMES has all valid usernames
         client = Client()
         client.connect_client()
         client.send_request({"command": "login", "username": random.choice(BOT_NAMES)})

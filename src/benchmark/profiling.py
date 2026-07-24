@@ -1,0 +1,1 @@
+# Where is the exchange spending most of its time?
