@@ -4,8 +4,8 @@ from src.models.order import Order
 from src.models.order_snapshot import OrderSnapshot
 from src.engine.exchange_manager import ExchangeManager
 from src.models.trade import Trade
-from src.models.enums import OrderSide, OrderType, OrderStatus
-from src.engine.order_book import OrderBook
+from src.models.enums import OrderSide, OrderType
+from src.metrics.request_metrics import RequestMetrics
 from uuid import UUID
 
 # REFACTOR: Split viewing orders and returning orders into separate functions
@@ -17,7 +17,7 @@ class Commands:
 
         self.exchange = exchange_manager
 
-    def buy_stock(self, user: User, payload: dict) -> list[Trade] | None:
+    def buy_stock(self, user: User, payload: dict, request_metrics: RequestMetrics) -> list[Trade] | None:
 
         if payload["price"] is None:
             type = OrderType.MARKET_ORDER
@@ -25,9 +25,9 @@ class Commands:
             type = OrderType.LIMIT_ORDER
             payload["price"] = Decimal(payload["price"])
 
-        return self.exchange.submit_order_request(user, OrderSide.BUY, type, payload["quantity"], payload["price"], payload["symbol"])
+        return self.exchange.submit_order_request(user, OrderSide.BUY, type, payload["quantity"], payload["price"], payload["symbol"], request_metrics)
 
-    def sell_stock(self, user: User, payload: dict) -> list[Trade] | None:
+    def sell_stock(self, user: User, payload: dict, request_metrics: RequestMetrics) -> list[Trade] | None:
 
         if payload["price"] is None:
             type = OrderType.MARKET_ORDER
@@ -35,7 +35,7 @@ class Commands:
             type = OrderType.LIMIT_ORDER
             payload["price"] = Decimal(payload["price"])
 
-        return self.exchange.submit_order_request(user, OrderSide.SELL, type, payload["quantity"], payload["price"], payload["symbol"])
+        return self.exchange.submit_order_request(user, OrderSide.SELL, type, payload["quantity"], payload["price"], payload["symbol"], request_metrics)
 
     def view_open_orders(self, user: User) -> list[Order]:
 

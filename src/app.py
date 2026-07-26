@@ -30,13 +30,9 @@
 # 6. Keep serializers isolated from the domain.
 #    Domain objects should never know about JSON.
 #
-# 7. Implement proper TCP message framing.
-#    Use newline-delimited JSON instead of assuming recv() receives
-#    an entire message.
-#
-# 8. Replace print() debugging with the logging module.
+# 7. Replace print() debugging with the logging module.
 # 
-# 9. Handle closing the server gracefully
+# 8. Handle closing the server gracefully
 # ============================================================================
 
 from src.config.environment_loader import load_environment
@@ -57,6 +53,8 @@ from src.networking.serializer import serialize_orders, serialize_trades
 from src.networking.session import Session
 from src.metrics.metrics import Metrics
 from uuid import UUID
+from src.metrics.request_metrics import RequestMetrics
+from time import time
 import threading
 import traceback
 
@@ -86,32 +84,39 @@ class Application:
         
         while True:
             communication_socket, client_address = self.server.accept_client()
+            self.metrics.connected_clients += 1
             t = threading.Thread(target=self.handle_client, args=(Session(communication_socket, client_address),))
             t.start()
-            self.metrics.connected_clients += 1
     
     def handle_client(self, session: Session) -> None:
         while True:
             t = threading.current_thread()
             t.name = session.client_address[0] + f":{str(session.client_address[1])}"
             request_data = session.receive_request() # if client disconnected, TCP sends b'' to let you know
+            start = time()
             if not request_data:
                 break # means we got b'' so end this thread (client disconnected)
             command = request_data["command"]
+            # local container for the thread
+            request_metrics = RequestMetrics()
 
             if session.user is not None:
                 match command:
                     case CommandOption.BUY_STOCK.value:
                         try:
-                            self.commands.buy_stock(session.user, request_data)
+                            self.commands.buy_stock(session.user, request_data, request_metrics)
                             session.send_response({"status": "success"})
+                            end = time()
+                            self.metrics.time_per_request.append((end - start) * 1000)
                         except Exception:
                             traceback.print_exc()
                             session.send_response({"status": "error"})
                     case CommandOption.SELL_STOCK.value:
                         try:
-                            self.commands.sell_stock(session.user, request_data)
+                            self.commands.sell_stock(session.user, request_data, request_metrics)
                             session.send_response({"status": "success"})
+                            end = time()
+                            self.metrics.time_per_request.append((end - start) * 1000)
                         except Exception:
                             traceback.print_exc()
                             session.send_response({"status": "error"})
@@ -139,7 +144,6 @@ class Application:
                     case CommandOption.LOGOUT.value:
                         session.user = None
                         session.send_response({"status": "success"})
-                        self.metrics.connected_clients -= 1
             else:
                 match command:
                     case CommandOption.LOGIN.value:
@@ -164,8 +168,9 @@ class Application:
                         session.send_response({"status": "success", "data": self.metrics.get_report_data()})
                     case CommandOption.EXIT.value:
                         session.send_response({"status": "success"})
-                        print(f"{threading.current_thread().name}: EXIT received")
+                        # print(f"{threading.current_thread().name}: EXIT received")
                         session.close_client()
+                        self.metrics.connected_clients -= 1
                         break
                     
 

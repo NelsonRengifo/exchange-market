@@ -14,7 +14,7 @@ class Latency:
         self.total_bots: int = total_bots
         self.orders_per_bot: int = orders_per_bot
         self.time_elapsed: float = 0.0
-        self.time_per_order: list[float] = []
+        self.total_executed_orders: int = 0
         self.threads: list[threading.Thread] = [threading.Thread(target=self.thread_algorithm) for _ in range(total_bots)]
         self.symbols = list(VALID_SYMBOLS)
 
@@ -40,12 +40,9 @@ class Latency:
             order_quantity = random.randrange(1, 1000)
             order_symbol = random.choice(self.symbols)
 
-            # Record elapsed time per request
-            start = time()
             client.send_request({"command": order_side, "symbol": order_symbol, "price": order_price, "quantity": order_quantity})
             client.get_server_response()
-            end = time()
-            self.time_per_order.append(end - start)
+            self.total_executed_orders += 1
 
         client.send_request({"command": "logout"})
         client.get_server_response()
@@ -53,8 +50,8 @@ class Latency:
         client.get_server_response()
 
 
-    def calculate_median(self) -> float:
-        sorted_times = sorted(self.time_per_order)
+    def calculate_median(self, time_per_order: list[float]) -> float:
+        sorted_times = sorted(time_per_order)
         middle_index = ceil(len(sorted_times) / 2) - 1
 
         if len(sorted_times) % 2 == 0:
@@ -62,23 +59,24 @@ class Latency:
         else:
             median = sorted_times[middle_index]
 
-        return median * 1000 # convert to ms
+        return median
 
 
-    def calculate_P95(self) -> float:
-        sorted_times = sorted(self.time_per_order)
+    def calculate_P95(self, time_per_order: list[float]) -> float:
+        sorted_times = sorted(time_per_order)
         index = ceil(len(sorted_times) * 0.95) - 1
-        return sorted_times[index] * 1000 # convert to ms
+        return sorted_times[index]
 
 
-    def calculate_P99(self) -> float:
-        sorted_times = sorted(self.time_per_order)
+    def calculate_P99(self, time_per_order: list[float]) -> float:
+        sorted_times = sorted(time_per_order)
         index = ceil(len(sorted_times) * 0.99) - 1
-        return sorted_times[index] * 1000 # convert to ms
+        return sorted_times[index]
     
 
-    def build_report(self) -> None:
+    def build_report(self, report: dict) -> None:
             time = self.time_elapsed / 60 # seconds to minutes
+            time_per_order = report["time_per_request"]
     
             print("\n------------ Latency Benchmark ------------")
             print("\nConfiguration")
@@ -87,12 +85,12 @@ class Latency:
     
             print("\nResults")
             print(f"\nTime: {ceil(time)} min")
-            print(f"Total number of orders: {self.total_bots * self.orders_per_bot}")
-            print(f"Average Latency: {(sum(self.time_per_order) / len(self.time_per_order)) * 1000} ms") # seconds to milliseconds
-            print(f"Median (P50): {self.calculate_median():2f} ms")
-            print(f"P95: {self.calculate_P95():2f} ms")
-            print(f"P99: {self.calculate_P99():2f} ms")
-            print(f"Maximum Latency: {max(self.time_per_order) * 1000} ms")
+            print(f"Total number of executed orders: {self.total_executed_orders}")
+            print(f"Average Latency: {round((sum(time_per_order) / len(time_per_order)), 2)} ms") # seconds to milliseconds
+            print(f"Median (P50): {round(self.calculate_median(time_per_order), 2)} ms")
+            print(f"P95: {round(self.calculate_P95(time_per_order), 2)} ms")
+            print(f"P99: {round(self.calculate_P99(time_per_order), 2)} ms")
+            print(f"Maximum Latency: {round(max(time_per_order), 2)} ms")
             print("\n--------------------------------------------")
 
 
@@ -102,10 +100,21 @@ if __name__ == "__main__":
     number_of_orders_per_bot = 5000
     latency = Latency(number_of_bots, number_of_orders_per_bot)
 
+    admin = Client()
+    admin.connect_client()
+
     print("\nStarting Benchmark...")
     start = time()
     latency.run()
     end = time()
     latency.time_elapsed = end - start
 
-    latency.build_report()
+    # Use "admin" bot to get metrics via TCP request
+    admin.send_request({"command": "get metrics"})
+    report_data = admin.get_server_response()["data"]
+
+    latency.build_report(report_data)
+
+    # Close admin bot
+    admin.send_request({"command": "exit"})
+    admin.get_server_response()

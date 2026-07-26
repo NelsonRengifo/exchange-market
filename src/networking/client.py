@@ -37,8 +37,9 @@ class Client:
     def _display_metrics(self, metrics: dict) -> None:
         print("\n------ Exchange Statistics ------ \n")
 
-        for key, value in metrics.items():
-            print(f"{key}: {value}")
+        for key, value in metrics.items(): # REMOVE the duct tape code...
+            if key not in ["exchange_times", "matching_times", "persistence_times", "lock_times", "time_per_request"]:
+                print(f"{key}: {value}")
 
         print("\n---------------------------------")
 
@@ -164,7 +165,10 @@ class Client:
                         if response["status"] == "success" and response["data"] is not None:
                             orders: list[dict] = response["data"]
                             for index, order in enumerate(orders, 1):
-                                print(f"\n{index}. {order["side"]} {order["original_quantity"]} {order["symbol"]} @ ${order["price"]}")
+                                if order["price"] is not None:
+                                    print(f"\n{index}. {order["side"]} {order["original_quantity"]} {order["symbol"]} @ ${order["price"]}")
+                                else:
+                                    print(f"\n{index}. {order["side"]} {order["original_quantity"]} {order["symbol"]}")
                         else:
                             print("\nNo orders found")
                     case MenuOption.VIEW_TRADE_HISTORY:
@@ -190,7 +194,7 @@ class Client:
                                 print(f"\n====== {symbol} ======")
                                 print("\nBUY ORDERS\n")
 
-                                for index, order in enumerate(orders, 1):
+                                for index, order in enumerate(orders, 1): # Refactor: EXTREMELY RARE but a market order could be returned
                                     if order["side"] == "BUY" and order["status"] != "FILLED":
                                         print(f"{index}. {order["remaining_quantity"]} SH @ ${order["price"]}")
 
