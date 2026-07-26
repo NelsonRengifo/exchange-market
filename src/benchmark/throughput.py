@@ -56,7 +56,6 @@ class Throughput:
 
         print("\nResults")
         print(f"\nTime: {ceil(time)} min")
-        print(f"Total number of orders: {self.total_bots * self.orders_per_bot}")
         print(f"Total database writes: {new_metrics["database_writes"] - old_metrics["database_writes"]}")
         print(f"Total executed orders: {new_metrics["total_orders"] - old_metrics["total_orders"]}")
         print(f"Total executed trades: {new_metrics["trades_executed"] - old_metrics["trades_executed"]}")
