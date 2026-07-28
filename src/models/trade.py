@@ -4,6 +4,20 @@ from datetime import datetime, timezone
 
 
 class Trade:
+    """
+        Responsibility: Represent an executed trade between 2 orders and store the immutable details of the transaction.
+        Role: Act as proof (DB record) of a transaction between a buyer and a seller.
+        Owns: The data of the trade, who was the buyer, who was the seller, and the information regarding the transaction.
+        Collaborates with: The ExchangeManager, MatchingEngine, User, and PersistenceManager.
+        Does not do: perform the matching, update user profiles, or update the database.
+        Invariants: 
+            - Every trade references one buyer order and one seller order.
+            - The price can never be None. Meaning, Market orders cannot match with other Market orders.
+        
+        Note: Some attributes like (created_at, trade_id) are None. 
+              This is to allow the class the flexibility of reconstructing trades from the database
+              when the server is restarted and also create new orders at runtime. 
+    """
 
     def __init__(self, 
                  symbol: str, 
