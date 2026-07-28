@@ -8,16 +8,16 @@ The goal was to understand how each component works internally rather than relyi
 
 The project focuses on the following topics:
 
-Object-oriented design
-Matching algorithms for limit and market orders
-State management for users, orders, trades, and the exchange
-Event-driven architecture
-Networking concepts including TCP servers, sockets, client connections, and a custom binary protocol
-Concurrency concepts including critical sections, race conditions, locks, thread safety, and shared vs. thread-local data
-Database design using PostgreSQL and the PostgreSQL command line tools
-Performance engineering through throughput, latency, and profiling benchmarks
-Automated testing using pytest to verify each layer before building the next one
-Implementing a multi-threaded system using python's threading module
+- Object-oriented design
+- Matching algorithms for limit and market orders
+- State management for users, orders, trades, and the exchange
+- Event-driven architecture
+- Networking concepts including TCP servers, sockets, client connections, and a custom binary protocol
+- Concurrency concepts including critical sections, race conditions, locks, thread safety, and shared vs. thread-local data
+- Database design using PostgreSQL and the PostgreSQL command line tools
+- Performance engineering through throughput, latency, and profiling benchmarks
+- Automated testing using pytest to verify each layer before building the next one
+- Implementing a multi-threaded system using python's threading module
 
 The project intentionally avoids backend frameworks in order to understand how these systems work from the ground up.
 
