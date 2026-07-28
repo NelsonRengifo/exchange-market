@@ -7,6 +7,22 @@ from src.models.enums import (OrderSide, OrderStatus, OrderType)
 
 
 class Order:
+    """
+        Responsibility: Represent and validate an order that the exchange can use.
+        Role: Represent the fundamental domain object used throughout the exchange.
+        Owns: The data of an order, the type of order, and the state of the order.
+        Collaborates with: The ExchangeManager, MatchingEngine, Trades, and OrderBook.
+        Does not do: The class is not responsible for updating itself, writing to the database, or creating trades.
+        Invariants:
+            - Every order belongs to exactly one user.
+            - Remaining quantity is never greater than the original quantity.
+            - Market orders never contain a price.
+            - Limit orders always contain a positive price.
+        
+        Note: Some attributes like (remaining_quantity, created_at, order_id, order_status) are None. 
+        This is to allow the class the flexibility of reconstructing orders from the database
+        when the server is restarted and also create new orders at runtime. 
+    """
 
     def __init__(self, 
                  side: OrderSide, 
@@ -78,6 +94,20 @@ class Order:
 
     @staticmethod
     def _validate_order(quantity: int, symbol: str, order_type: OrderType, price: Decimal) -> None:
+        """
+            Purpose: Verify that the combination of order type, price, quantity, and symbol satisfies the exchange's validation rules.
+            Invariants: 
+                - Market order does not have a price. 
+                - Limit order must have a price > 0.
+            Inputs: Assumes order_type is a valid type.
+            Side Effects: It raises exceptions if the invariant is broken. If not, allows order creation.
+            Outputs: Raises custom exceptions
+                - InvalidPrice
+                - InvalidQuantity
+                - InvalidSymbol
+                - InvalidType
+
+        """
         if order_type == OrderType.MARKET_ORDER and price is not None:
             raise InvalidType
 
