@@ -31,9 +31,9 @@ Models
 
 The core domain objects used throughout the application.
 
-User
-Order
-Trade
+- User
+- Order
+- Trade
 
 These objects represent the state of the exchange and are shared across the different components.
 
@@ -49,33 +49,34 @@ The matching engine is responsible for matching incoming orders against the orde
 
 Responsibilities include:
 
-Processing limit orders
-Processing market orders
-Enforcing price-time priority
-Creating trades when compatible orders are found
+- Processing limit orders
+- Processing market orders
+- Enforcing price-time priority
+- Creating trades when compatible orders are found
+
 Exchange Manager
 
 The Exchange Manager coordinates the rest of the system.
 
 Responsibilities include:
 
-Receiving new orders
-Updating exchange state
-Coordinating the matching engine
-Synchronizing users and orders
-Managing persistence
-Maintaining consistency across the exchange
-Application Layer (app.py)
+- Receiving new orders
+- Updating exchange state
+- Coordinating the matching engine
+- Synchronizing users and orders
+- Managing persistence
+- Maintaining consistency across the exchange
+- Application Layer (app.py)
 
 app.py acts as the entry point of the server.
 
 Responsibilities include:
 
-Accepting TCP connections
-Managing client sessions
-Receiving and decoding requests
-Dispatching commands
-Returning responses to clients
+- Accepting TCP connections
+- Managing client sessions
+- Receiving and decoding requests
+- Dispatching commands
+- Returning responses to clients
 
 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -89,9 +90,9 @@ Measures how much useful work the exchange can perform over time.
 
 Metrics include:
 
-Orders processed per second
-Trades executed per second
-Database writes per second
+- Orders processed per second
+- Trades executed per second
+- Database writes per second
 
 Latency
 
@@ -99,11 +100,11 @@ Measures how long the server takes to process a request.
 
 Metrics include:
 
-Average latency
-Median (P50)
-P95
-P99
-Maximum latency
+- Average latency
+- Median (P50)
+- P95
+- P99
+- Maximum latency
 
 Profiling
 
@@ -111,10 +112,10 @@ Measures where the server spends its processing time during each request.
 
 The profiler records time spent in:
 
-Exchange Manager (Submitting orders)
-Matching Engine
-Persistence
-Lock waiting
+- Exchange Manager (Submitting orders)
+- Matching Engine
+- Persistence
+- Lock waiting
 
 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -126,9 +127,9 @@ Workload: 20 bots, 5000 orders per bot (random)
 
 Approximately:
 
-Persistence: ~61% of request execution time
-Lock waiting: ~39% of request execution time
-Exchange logic and matching: Less than 1%
+- Persistence: ~61% of request execution time
+- Lock waiting: ~39% of request execution time
+- Exchange logic and matching: Less than 1%
 
 Because persistence occurs inside the critical section protected by the matching engine lock, reducing persistence time is expected to also reduce lock contention and improve overall system performance.
 
@@ -140,4 +141,7 @@ Each layer of the application was tested with pytest before moving on to the nex
 
 This helped verify the correctness of individual components before integrating them into the complete system.
 
-test performed: Intergration tests, Unit tests
+test performed: 
+
+- Intergration tests
+- Unit tests
